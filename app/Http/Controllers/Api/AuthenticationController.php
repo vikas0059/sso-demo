@@ -16,7 +16,7 @@ class AuthenticationController extends Controller
 
     public function register(Request $request)
     {
-        $request->validate([p
+        $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8',
@@ -42,47 +42,130 @@ class AuthenticationController extends Controller
 
     }
 
+    // public function login(Request $request)
+    // {
+    //         if (Auth::attempt(['email' => request('email'), 'password' => request('password')])) {
+    //             // successfull authentication
+    //             $user = Auth::user();
+
+    //             if(Gate::allows('is-verfied', $user)){
+    //                 $http = new Client;
+
+    //                 $response = $http->post('http://localhost:8001/oauth/token', [
+    //                     'form_params' => [
+    //                     'grant_type' => 'password',
+    //                     'client_id' => env('PASSPORT_PASSWORD_CLIENT_ID'),
+    //                     'client_secret' => env('PASSPORT_PASSWORD_SECRET'),
+    //                     'username' => request('email'),
+    //                     'password' => request('password'),
+    //                     'scope' => '',
+    //                     ]
+    //                 ]);
+
+    //                 $user['token'] = json_decode((string) $response->getBody(), true);
+    //                 return response()->json([
+    //                     'success' => true,
+    //                     'statusCode' => 200,
+    //                     'message' => 'User has been logged successfully.',
+    //                     'data' => $user,
+    //                 ], 200);
+
+    //             }else{
+    //                 return response()->json(['message' => 'Please complete email verification first!'], 401);
+    //             }
+
+    //         } else {
+    //             // failure to authenticate
+    //             return response()->json([
+    //                 'success' => false,
+    //                 'message' => 'Failed to authenticate.',
+    //             ], 401);
+    //         }
+
+    // }
+
     public function login(Request $request)
     {
-            if (Auth::attempt(['email' => request('email'), 'password' => request('password')])) {
-                // successfull authentication
-                $user = Auth::user();
+        $credentials = $request->only('email', 'password');
+        if (! Auth::attempt($credentials)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid credentials!'
+            ], 401);
+        }
 
-                if(Gate::allows('is-verfied', $user)){
-                    $http = new Client;
+        $user = Auth::user();
 
-                    $response = $http->post('http://localhost:8001/oauth/token', [
-                        'form_params' => [
-                        'grant_type' => 'password',
-                        'client_id' => env('PASSPORT_PASSWORD_CLIENT_ID'),
-                        'client_secret' => env('PASSPORT_PASSWORD_SECRET'),
-                        'username' => request('email'),
-                        'password' => request('password'),
-                        'scope' => '',
-                        ]
-                    ]);
+        if (! Gate::allows('is-verified', $user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please complete email verification first!!'
+            ], 403);
+        }
 
-                    $user['token'] = json_decode((string) $response->getBody(), true);
-                    return response()->json([
-                        'success' => true,
-                        'statusCode' => 200,
-                        'message' => 'User has been logged successfully.',
-                        'data' => $user,
-                    ], 200);
+        $http = new Client;
 
-                }else{
-                    return response()->json(['message' => 'Please complete email verification first!'], 401);
-                }
+        $response = $http->post('http://localhost:8001/oauth/token', [
+            'form_params' => [
+                'grant_type' => 'password',
+                'client_id' => env('PASSPORT_PASSWORD_CLIENT_ID'),
+                'client_secret' => env('PASSPORT_PASSWORD_SECRET'),
+                'username' => $request->email,
+                'password' => $request->password,
+                'scope' => ''
+            ]
+        ]);
 
-            } else {
-                // failure to authenticate
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Failed to authenticate.',
-                ], 401);
-            }
+        $token = json_decode((string)$response->getBody(), true);
 
+        return response()->json([
+            'success' => true,
+            'message' => 'Login successful.',
+            'user' => $user,
+            'access_token' => $token['access_token'],
+            'refresh_token' => $token['refresh_token'],  
+            'expires_in' => $token['expires_in'],         
+            'token_type' => $token['token_type'],         
+        ], 200);
     }
+
+    public function refreshToken(Request $request)
+    {
+        $request->validate([
+            'refresh_token' => 'required'
+        ]);
+
+        try {
+            $http = new Client;
+
+            $response = $http->post('http://localhost:8001/oauth/token', [
+                'form_params' => [
+                    'grant_type' => 'refresh_token',
+                    'refresh_token' => $request->refresh_token,
+                    'client_id' => env('PASSPORT_PASSWORD_CLIENT_ID'),
+                    'client_secret' => env('PASSPORT_PASSWORD_SECRET'),
+                    'scope' => ''
+                ]
+            ]);
+
+            $token = json_decode((string)$response->getBody(), true);
+
+            return response()->json([
+                'success' => true,
+                'access_token' => $token['access_token'],
+                'refresh_token' => $token['refresh_token'], 
+                'expires_in' => $token['expires_in']
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid refresh token',
+            ], 401);
+        }
+    }
+
+
 
     public function destroy(Request $request)
     {
