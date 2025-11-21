@@ -1,6 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
+use Illuminate\Support\Facades\Auth;
+use App\Http\Controllers\Api\VerificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -13,6 +16,32 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Route::get('/', function () {
+//     return view('welcome');
+// });
+
+// Route::get('/', function () {
+//     return redirect('/login');
+// });
+
+Route::get('/{any}', function () {
+    return view('app');   
+})->where('any', '.*');
+
+// Route::get('/login', function () {
+//     return view('login');
+// })->name('login');
+
+// Route::post('/login', [AuthController::class, 'login']);
+
+// Route::get('/dashboard', function () {
+//     $user = Auth::user();
+//     return view('dashboard', ['user' => $user]);
+// })->middleware('auth')->name('dashboard');
+
+// Logout
+// Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+
+
+
